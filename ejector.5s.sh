@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # <bitbar.title>Ejector</bitbar.title>
-# <bitbar.version>v1.1</bitbar.version>
+# <bitbar.version>v1.2</bitbar.version>
 # <bitbar.author>Carlson Orozco</bitbar.author>
 # <bitbar.author.github>carlsonorozco</bitbar.author.github>
 # <bitbar.desc>Ejector is a plugin for BitBar that enables you to eject all mounted disk / drive / installers / USB connected drives and volumes instantly.</bitbar.desc>
@@ -68,9 +68,17 @@ for details in $( diskutil info -all ); do
     ! [[ ${drives[*]} =~ $name ]] && continue
 
     mount_point=$(echo "$details" | grep "Mount Point:" | sed 's/.*Mount Point:[[:space:]]*//')
-    free_space=$(echo "$details" | grep -E "Volume (Available|Free) Space:" | sed 's/.*Volume Free Space:[[:space:]]*//;s/.*Volume Available Space:[[:space:]]*//' | cut -d ' ' -f -2)
-    total_size=$(echo "$details" | grep -E "(Disk|Total) Size:" | sed 's/.*Total Size:[[:space:]]*//;s/.*Disk Size:[[:space:]]*//' | cut -d ' ' -f -2)
     protocol=$(echo "$details" | grep "Protocol:" | sed 's/.*Protocol:[[:space:]]*//')
+
+    # Skip internal volumes (only show USB drives and disk images)
+    [[ $protocol != 'USB' && $protocol != 'Disk Image' ]] && continue
+
+    # Support APFS containers which report free space as "Container Free Space"
+    free_space=$(echo "$details" | grep -E "Volume (Available|Free) Space:|Container Free Space:" | \
+        sed 's/.*Free Space:[[:space:]]*//;s/.*Available Space:[[:space:]]*//' | \
+        grep -oE '[0-9]+\.[0-9]+ [KMGT]B' | head -1)
+    total_size=$(echo "$details" | grep -E "Container Total Space:|Disk Size:|Total Size:" | \
+        grep -oE '[0-9]+\.[0-9]+ [KMGT]B' | head -1)
 
     [[ $protocol = 'Disk Image' ]] && ((total_dmg++))
     [[ $protocol = 'USB' ]] && ((total_usb++))
